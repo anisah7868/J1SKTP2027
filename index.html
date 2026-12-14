@@ -1,35 +1,3 @@
-<!DOCTYPE html>
-<html lang="ms">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Carian Jadual SK Telok Pulai 2027</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-<style>
-:root{--p:#7137a8;--p2:#8c55bd;--bg:#f7f4fb;--ink:#292333}*{box-sizing:border-box}
-body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:var(--ink)}
-header{background:linear-gradient(120deg,#54247f,#9362bd);color:white;text-align:center;padding:22px 16px 24px}header .crest{width:104px;height:120px;object-fit:contain;display:block;margin:0 auto 10px;filter:drop-shadow(0 2px 4px #24133355)}
-header h1{font-size:clamp(22px,4vw,32px);margin:0 0 8px}header p{margin:0;opacity:.92}
-.wrap{max-width:1000px;margin:24px auto;padding:0 16px}.panel{background:white;border-radius:18px;padding:22px;box-shadow:0 5px 22px #34204b12}
-.tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}.tab{border:1px solid #d9cbe8;background:#fff;color:var(--p);border-radius:11px;padding:12px 20px;font-weight:700;cursor:pointer}.tab.active{background:var(--p);color:white}
-.searchrow{display:flex;gap:10px}.searchrow input{flex:1;min-width:0;padding:14px 15px;border:1px solid #cfc4d9;border-radius:10px;font-size:16px}
-button.downloadbtn,.searchrow button{border:0;background:var(--p);color:white;padding:12px 20px;border-radius:10px;font-weight:700;cursor:pointer}
-.hint{color:#756b7d;font-size:13px;margin:10px 2px 18px}.result{display:none;margin-top:18px;border:1px solid #e3dbea;border-radius:13px;overflow:hidden}
-.resulthead{padding:14px 16px;background:#f3edf9;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.resulthead strong{color:var(--p)}
-.pdfstage{background:#e9e5ed;padding:14px;min-height:150px;text-align:center;overflow:auto}.pdfstage canvas{max-width:100%;height:auto!important;background:white;box-shadow:0 2px 12px #0002}
-.status{font-size:14px;color:#64596c;margin-top:10px}.error{color:#a32626;font-weight:600}.footer{text-align:center;color:#81768b;font-size:12px;padding:20px}
-.loading{color:var(--p);font-weight:700}button:disabled{opacity:.55;cursor:wait}
-@media(max-width:520px){.searchrow{flex-direction:column}.searchrow button{padding:14px}}
-</style></head>
-<body>
-<header><img class="crest" src="lencana-sekolah-2027.png" alt="Lencana SK Telok Pulai"><h1>SISTEM CARIAN JADUAL 2027</h1><p>SK TELOK PULAI · Guru · Kelas · Bilik Khas</p></header>
-<main class="wrap"><section class="panel">
-<div class="tabs"><button class="tab active" data-type="guru">Jadual Guru</button><button class="tab" data-type="kelas">Jadual Kelas</button><button class="tab" data-type="bilik">Bilik Khas</button></div>
-<div class="searchrow"><input id="q" type="search" placeholder="Taip nama guru..." autocomplete="off"><button id="go">CARI</button></div>
-<div class="hint" id="hint">Contoh: AINUL, NOOR AZIAH, MOHD MUHAN</div><div class="status" id="status" aria-live="polite"></div>
-<div class="result" id="result"><div class="resulthead"><strong id="resultname"></strong><span id="pageinfo"></span><button class="downloadbtn" id="download" disabled>MUAT TURUN JADUAL INI</button></div><div class="pdfstage" id="pdfstage"><canvas id="pdfcanvas"></canvas></div></div>
-</section><div class="footer">Sistem Carian Jadual SK Telok Pulai · 2027</div></main>
 <script>
 const DATA={
 guru:[
@@ -38,37 +6,17 @@ kelas:[["4 UIA",1],["4 UTM",2],["4 UPM",3],["4 UM",4],["4 UKM",5],["4 USM",6],["
 bilik:[["BK PEMULIHAN",1],["PSS (BM)",2],["PSS (BI)",3],["MKML SN",4],["ICT1",5],["SURAU 1",6],["SURAU 2",7],["JQAF1",8],["JQAF2",9],["JQAF3",10],["BK.MRL",11],["BK MZK",12],["BK RBT",13]]
 };
 const PDF={guru:"GURU%20INDIVIDU.pdf",kelas:"KELAS%20PERDANA.pdf",bilik:"BILIK%20KHAS.pdf"};
-let type="guru",doc=null,docType="",chosen=null;
+let type="guru",doc=null,docType="",chosen=null,selectedGuru=null;
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-const q=document.getElementById("q"),status=document.getElementById("status"),result=document.getElementById("result"),dl=document.getElementById("download");
+const q=document.getElementById("q"),status=document.getElementById("status"),result=document.getElementById("result"),dl=document.getElementById("download"),suggestions=document.getElementById("suggestions"),pick=document.getElementById("pick");
 function norm(s){return s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]/g,"");}
-function setType(t){type=t;doc=null;docType="";chosen=null;dl.disabled=true;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.type===t));q.value="";result.style.display="none";status.textContent="";q.placeholder=t==="guru"?"Taip nama guru...":t==="kelas"?"Taip nama kelas, contoh 4 UIA...":"Taip nama bilik khas...";document.getElementById("hint").textContent=t==="guru"?"Contoh: AINUL, NOOR AZIAH, MOHD MUHAN":t==="kelas"?"Contoh: 4 UIA, 5 UKM, 6 UPM":"Contoh: ICT1, PSS BM, SURAU 1";q.focus();}
+function editDistance(a,b){const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length];}
+function matchesFor(term){const n=norm(term);if(!n)return [];return DATA.guru.map(x=>{const full=norm(x[0]);let score=full.includes(n)?0:Math.min(...full.split(/(?=[A-Z])/).map(()=>99));if(score!==0){const words=x[0].split(/[^A-Za-z0-9]+/).map(norm).filter(Boolean);score=Math.min(...words.map(w=>w.includes(n)||n.includes(w)?1:editDistance(n,w)));if(full.includes(n))score=0;}return {item:x,score};}).filter(x=>x.score<=Math.max(1,Math.floor(n.length*.25))).sort((a,b)=>a.score-b.score||a.item[0].localeCompare(b.item[0])).map(x=>x.item);}
+function renderSuggestions(){const term=q.value.trim();selectedGuru=null;if(!term){suggestions.style.display="none";suggestions.innerHTML="";return;}const list=matchesFor(term);suggestions.innerHTML="";list.slice(0,12).forEach(item=>{const b=document.createElement("button");b.type="button";b.className="suggestion";b.textContent=item[0];b.addEventListener("click",()=>{q.value=item[0];selectedGuru=item;suggestions.style.display="none";status.textContent="Nama dipilih. Tekan PAPAR JADUAL.";});suggestions.appendChild(b);});if(list.length){suggestions.style.display="block";}else{suggestions.style.display="none";}}
+function setType(t){type=t;doc=null;docType="";chosen=null;selectedGuru=null;dl.disabled=true;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.type===t));result.style.display="none";status.textContent="";suggestions.style.display="none";document.getElementById("guruSearch").style.display=t==="guru"?"block":"none";document.getElementById("pickSearch").style.display=t==="guru"?"none":"block";if(t==="guru"){q.value="";document.getElementById("hint").textContent="Taip sebahagian nama atau ejaan hampir sama, contohnya AINUL, NOOR atau MUHAN. Pilih nama yang betul.";}else{pick.innerHTML="";DATA[t].forEach(item=>{const o=document.createElement("option");o.value=item[0];o.textContent=item[0];pick.appendChild(o);});document.getElementById("hint").textContent=t==="kelas"?"Pilih kelas daripada senarai di bawah.":"Pilih bilik khas daripada senarai di bawah.";}}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>setType(b.dataset.type)));
-async function search(){
- const term=q.value.trim();if(!term){status.textContent="Sila masukkan nama atau pilihan carian.";return;}
- const n=norm(term),matches=DATA[type].filter(x=>norm(x[0]).includes(n)||n.includes(norm(x[0])));
- if(!matches.length){status.innerHTML='<span class="error">Tiada padanan dijumpai. Semak ejaan atau cuba nama lebih pendek.</span>';result.style.display="none";dl.disabled=true;return;}
- if(matches.length>1){status.textContent="Beberapa padanan ditemui: "+matches.map(x=>x[0]).join(" · ")+". Sila taip nama lebih khusus.";result.style.display="none";dl.disabled=true;return;}
- const item=matches[0];chosen={name:item[0],page:item[1],type};status.innerHTML='<span class="loading">Sedang memaparkan jadual...</span>';dl.disabled=true;
- document.getElementById("resultname").textContent=item[0];document.getElementById("pageinfo").textContent="Halaman "+item[1];result.style.display="block";
- try{
-  if(!doc||docType!==type){doc=await pdfjsLib.getDocument(PDF[type]).promise;docType=type;}
-  const page=await doc.getPage(item[1]),canvas=document.getElementById("pdfcanvas"),ctx=canvas.getContext("2d"),stage=document.getElementById("pdfstage"),base=page.getViewport({scale:1}),scale=Math.min((stage.clientWidth-28)/base.width,2),vp=page.getViewport({scale:Math.max(scale,.35)});
-  canvas.width=vp.width;canvas.height=vp.height;await page.render({canvasContext:ctx,viewport:vp}).promise;status.textContent="Jadual ditemui. Muat turun jadual ini sahaja.";dl.disabled=false;result.scrollIntoView({behavior:"smooth",block:"start"});
- }catch(e){console.error(e);status.innerHTML='<span class="error">PDF tidak dapat dipaparkan. Pastikan fail PDF berada bersama index.html dalam repositori.</span>';}
-}
-async function downloadOne(){
- if(!chosen)return;dl.disabled=true;dl.textContent="SEDANG MENYEDIAKAN...";
- try{
-  const response=await fetch(PDF[chosen.type]);if(!response.ok)throw Error("PDF tidak dijumpai");
-  const bytes=await response.arrayBuffer(),src=await PDFLib.PDFDocument.load(bytes),out=await PDFLib.PDFDocument.create();
-  const [page]=await out.copyPages(src,[chosen.page-1]);out.addPage(page);
-  const blob=new Blob([await out.save()],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-  const filename=chosen.name.replace(/[^A-Z0-9]+/gi,"_").replace(/^_|_$/g,"");
-  a.href=url;a.download="JADUAL_"+filename+"_2027.pdf";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
-  status.textContent="Muat turun jadual satu halaman berjaya dimulakan.";
- }catch(e){console.error(e);status.innerHTML='<span class="error">Muat turun gagal. Pastikan PDF berada bersama index.html dan nama fail tepat.</span>';}
- finally{dl.disabled=false;dl.textContent="MUAT TURUN JADUAL INI";}
-}
-document.getElementById("go").addEventListener("click",search);q.addEventListener("keydown",e=>{if(e.key==="Enter")search();});dl.addEventListener("click",downloadOne);
+q.addEventListener("input",renderSuggestions);document.addEventListener("click",e=>{if(!e.target.closest("#guruSearch"))suggestions.style.display="none";});
+async function search(){let item;if(type==="guru"){if(!selectedGuru){const list=matchesFor(q.value.trim());if(list.length===1)item=list[0];else if(list.length>1){status.textContent="Sila pilih nama guru daripada senarai cadangan.";suggestions.style.display="block";return;}else{status.innerHTML='<span class="error">Nama tidak ditemui. Cuba ejaan atau nama yang lebih ringkas.</span>';result.style.display="none";return;}}else item=selectedGuru;}else{item=DATA[type].find(x=>x[0]===pick.value);}if(!item){status.textContent="Sila buat pilihan terlebih dahulu.";return;}chosen={name:item[0],page:item[1],type};status.innerHTML='<span class="loading">Sedang memaparkan jadual...</span>';dl.disabled=true;document.getElementById("resultname").textContent=item[0];document.getElementById("pageinfo").textContent="Halaman "+item[1];result.style.display="block";try{if(!doc||docType!==type){doc=await pdfjsLib.getDocument(PDF[type]).promise;docType=type;}const page=await doc.getPage(item[1]),canvas=document.getElementById("pdfcanvas"),ctx=canvas.getContext("2d"),stage=document.getElementById("pdfstage"),base=page.getViewport({scale:1}),scale=Math.min((stage.clientWidth-28)/base.width,2),vp=page.getViewport({scale:Math.max(scale,.35)});canvas.width=vp.width;canvas.height=vp.height;await page.render({canvasContext:ctx,viewport:vp}).promise;status.textContent="Jadual ditemui. Anda boleh memuat turun halaman ini sahaja.";dl.disabled=false;result.scrollIntoView({behavior:"smooth",block:"start"});}catch(e){console.error(e);status.innerHTML='<span class="error">PDF tidak dapat dipaparkan. Pastikan nama fail PDF tepat dan berada bersama index.html.</span>';}}
+async function downloadOne(){if(!chosen)return;dl.disabled=true;dl.textContent="SEDANG MENYEDIAKAN...";try{const response=await fetch(PDF[chosen.type]);if(!response.ok)throw Error("PDF tidak dijumpai");const bytes=await response.arrayBuffer(),src=await PDFLib.PDFDocument.load(bytes),out=await PDFLib.PDFDocument.create();const [page]=await out.copyPages(src,[chosen.page-1]);out.addPage(page);const blob=new Blob([await out.save()],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");const filename=chosen.name.replace(/[^A-Z0-9]+/gi,"_").replace(/^_|_$/g,"");a.href=url;a.download="JADUAL_"+filename+"_2027.pdf";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);status.textContent="Muat turun jadual satu halaman berjaya dimulakan.";}catch(e){console.error(e);status.innerHTML='<span class="error">Muat turun gagal. Pastikan PDF berada bersama index.html dan nama fail tepat.</span>';}finally{dl.disabled=false;dl.textContent="MUAT TURUN JADUAL INI";}}
+document.getElementById("go").addEventListener("click",search);q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();search();}});dl.addEventListener("click",downloadOne);setType("guru");
 </script></body></html>
