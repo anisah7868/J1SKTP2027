@@ -1,0 +1,33 @@
+{
+  "id": "./",
+  "name": "Jadual Waktu Persekolahan 2027 - SK Telok Pulai",
+  "short_name": "Jadual SKTP 2027",
+  "description": "Sistem carian jadual guru, kelas dan bilik khas SK Telok Pulai 2027.",
+  "lang": "ms-MY",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f4fb",
+  "theme_color": "#7137a8",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

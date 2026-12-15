@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#7137a8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+
 <title>Sistem Carian Jadual SK Telok Pulai 2027</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
@@ -296,6 +300,14 @@ document.getElementById("go").addEventListener("click",showSchedule);
 q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();showSchedule();}});
 downloadBtn.addEventListener("click",downloadOnePage);
 setType("guru");
+</script>
+<script>
+// Daftar sebagai aplikasi web supaya boleh dibuka tanpa bar alamat pelayar.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch(err => console.log("Pendaftaran aplikasi tidak berjaya:", err));
+  });
+}
 </script>
 </body>
 </html>
