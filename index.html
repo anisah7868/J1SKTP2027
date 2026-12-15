@@ -35,6 +35,13 @@ header p{margin:0;opacity:.92}
 .resulthead strong{color:var(--p)}
 .pdfstage{background:#e9e5ed;padding:14px;min-height:150px;text-align:center;overflow:auto}
 .pdfstage canvas{max-width:100%;height:auto!important;background:white;box-shadow:0 2px 12px #0002}
+ .viewer-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.viewer-actions button{border:1px solid #d7c7e7;background:white;color:var(--p);padding:9px 13px;border-radius:9px;font-weight:700;cursor:pointer}
+.viewer-actions .fullbtn{background:var(--p);color:white;border-color:var(--p)}
+.pdfstage{touch-action:pan-x pan-y;overflow:auto}
+.pdfstage.fullscreen{position:fixed;inset:0;z-index:9999;background:#24202a;padding:12px;min-height:100dvh;display:flex;align-items:flex-start;justify-content:flex-start;overflow:auto}
+.pdfstage.fullscreen canvas{max-width:none!important;height:auto!important;margin:auto}
+body.viewer-open{overflow:hidden}
 .footer{text-align:center;color:#81768b;font-size:12px;padding:20px}
 button:disabled{opacity:.55;cursor:wait}
 @media(max-width:520px){.panel{padding:16px}.searchrow{flex-direction:column}.searchrow button{padding:14px}.tab{flex:1;padding:11px 8px}}
@@ -69,7 +76,12 @@ button:disabled{opacity:.55;cursor:wait}
     <div class="resulthead">
       <strong id="resultname"></strong>
       <span id="pageinfo"></span>
-      <button class="downloadbtn" id="download" type="button" disabled>MUAT TURUN JADUAL INI</button>
+      <div class="viewer-actions">
+        <button id="zoomOut" type="button" aria-label="Kecilkan jadual">−</button>
+        <button id="zoomIn" type="button" aria-label="Besarkan jadual">+</button>
+        <button class="fullbtn" id="fullView" type="button">SKRIN PENUH</button>
+        <button class="downloadbtn" id="download" type="button" disabled>MUAT TURUN JADUAL INI</button>
+      </div>
     </div>
     <div class="pdfstage" id="pdfstage"><canvas id="pdfcanvas"></canvas></div>
   </div>
@@ -87,6 +99,7 @@ bilik:[["BK PEMULIHAN",1],["PSS (BM)",2],["PSS (BI)",3],["MKML SN",4],["ICT1",5]
 };
 const PDF={guru:"GURU%20INDIVIDU.pdf",kelas:"KELAS%20PERDANA.pdf",bilik:"BILIK%20KHAS.pdf"};
 let type="guru",pdfDoc=null,pdfType="",chosen=null,selectedGuru=null;
+let currentPage=null,currentScale=1,fullscreenMode=false;
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const q=document.getElementById("q"),pick=document.getElementById("pick"),suggestions=document.getElementById("suggestions");
 const status=document.getElementById("status"),result=document.getElementById("result"),downloadBtn=document.getElementById("download");
@@ -163,6 +176,57 @@ document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>setT
 q.addEventListener("input",renderSuggestions);
 document.addEventListener("click",e=>{if(!e.target.closest("#guruSearch"))suggestions.style.display="none";});
 
+async function renderCurrentPage(){
+ if(!currentPage)return;
+ const canvas=document.getElementById("pdfcanvas"),ctx=canvas.getContext("2d");
+ const stage=document.getElementById("pdfstage");
+ const viewport=currentPage.getViewport({scale:currentScale});
+ const pixelRatio=Math.min(window.devicePixelRatio||1,2.5);
+ canvas.width=Math.round(viewport.width*pixelRatio);
+ canvas.height=Math.round(viewport.height*pixelRatio);
+ canvas.style.width=Math.round(viewport.width)+"px";
+ canvas.style.height=Math.round(viewport.height)+"px";
+ await currentPage.render({
+   canvasContext:ctx,viewport,
+   transform:pixelRatio!==1?[pixelRatio,0,0,pixelRatio,0,0]:null
+ }).promise;
+}
+function zoomPage(factor){
+ if(!currentPage)return;
+ currentScale=Math.max(.35,Math.min(4,currentScale*factor));
+ renderCurrentPage();
+}
+document.getElementById("zoomIn").addEventListener("click",()=>zoomPage(1.25));
+document.getElementById("zoomOut").addEventListener("click",()=>zoomPage(.8));
+document.getElementById("fullView").addEventListener("click",()=>{
+ const stage=document.getElementById("pdfstage");
+ fullscreenMode=!fullscreenMode;
+ stage.classList.toggle("fullscreen",fullscreenMode);
+ document.body.classList.toggle("viewer-open",fullscreenMode);
+ document.getElementById("fullView").textContent=fullscreenMode?"TUTUP SKRIN PENUH":"SKRIN PENUH";
+ if(currentPage){
+   if(!fullscreenMode){
+     const mobile=window.matchMedia("(max-width: 600px)").matches;
+     const base=currentPage.getViewport({scale:1});
+     currentScale=Math.min((stage.clientWidth-28)/base.width,mobile?1.35:1.65);
+   }
+   renderCurrentPage();
+ }
+});
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&fullscreenMode){
+   fullscreenMode=false;
+   document.getElementById("pdfstage").classList.remove("fullscreen");
+   document.body.classList.remove("viewer-open");
+   document.getElementById("fullView").textContent="SKRIN PENUH";
+   const stage=document.getElementById("pdfstage");
+   if(currentPage){
+     const base=currentPage.getViewport({scale:1});
+     currentScale=Math.min((stage.clientWidth-28)/base.width,window.matchMedia("(max-width: 600px)").matches?1.35:1.65);
+     renderCurrentPage();
+   }
+ }
+});
 async function showSchedule(){
  let item=null;
  if(type==="guru"){
@@ -195,22 +259,11 @@ async function showSchedule(){
      pdfType=type;
    }
    const page=await pdfDoc.getPage(item[1]);
-   const canvas=document.getElementById("pdfcanvas"),ctx=canvas.getContext("2d");
+   currentPage=page;
    const stage=document.getElementById("pdfstage"),base=page.getViewport({scale:1});
    const mobile=window.matchMedia("(max-width: 600px)").matches;
-   // Saiz paparan kekal muat skrin, tetapi lukisan dalaman lebih tajam pada telefon.
-   const scale=Math.min((stage.clientWidth-28)/base.width,mobile?1.25:1.65);
-   const viewport=page.getViewport({scale:Math.max(scale,.35)});
-   const pixelRatio=Math.min(window.devicePixelRatio||1,2.5);
-   canvas.width=Math.round(viewport.width*pixelRatio);
-   canvas.height=Math.round(viewport.height*pixelRatio);
-   canvas.style.width=Math.round(viewport.width)+"px";
-   canvas.style.height=Math.round(viewport.height)+"px";
-   await page.render({
-     canvasContext:ctx,
-     viewport,
-     transform:pixelRatio!==1?[pixelRatio,0,0,pixelRatio,0,0]:null
-   }).promise;
+   currentScale=Math.min((stage.clientWidth-28)/base.width,mobile?1.35:1.65);
+   await renderCurrentPage();
    status.textContent="Jadual ditemui. Anda boleh memuat turun halaman ini sahaja.";
    downloadBtn.disabled=false;result.scrollIntoView({behavior:"smooth",block:"start"});
  }catch(error){
