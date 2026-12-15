@@ -179,19 +179,38 @@ async function showSchedule(){
 
  if(!item){status.innerHTML='<span class="error">Sila pilih nama guru, kelas atau bilik khas terlebih dahulu.</span>';return;}
  chosen={name:item[0],page:item[1],type};
- status.innerHTML='<span class="loading">Sedang memaparkan jadual...</span>';
+ status.innerHTML='<span class="loading">Sedang memaparkan jadual... Sila tunggu sebentar.</span>';
  downloadBtn.disabled=true;result.style.display="block";
  document.getElementById("resultname").textContent=item[0];
  document.getElementById("pageinfo").textContent="Halaman "+item[1];
  try{
-   if(!pdfDoc||pdfType!==type){pdfDoc=await pdfjsLib.getDocument(PDF[type]).promise;pdfType=type;}
+   if(!pdfDoc||pdfType!==type){
+     // Muat turun PDF secara berbahagian apabila pelayan menyokong HTTP range.
+     pdfDoc=await pdfjsLib.getDocument({
+       url:PDF[type],
+       disableAutoFetch:true,
+       disableStream:false,
+       rangeChunkSize:65536
+     }).promise;
+     pdfType=type;
+   }
    const page=await pdfDoc.getPage(item[1]);
    const canvas=document.getElementById("pdfcanvas"),ctx=canvas.getContext("2d");
    const stage=document.getElementById("pdfstage"),base=page.getViewport({scale:1});
-   const scale=Math.min((stage.clientWidth-28)/base.width,2);
+   const mobile=window.matchMedia("(max-width: 600px)").matches;
+   // Saiz paparan kekal muat skrin, tetapi lukisan dalaman lebih tajam pada telefon.
+   const scale=Math.min((stage.clientWidth-28)/base.width,mobile?1.25:1.65);
    const viewport=page.getViewport({scale:Math.max(scale,.35)});
-   canvas.width=viewport.width;canvas.height=viewport.height;
-   await page.render({canvasContext:ctx,viewport}).promise;
+   const pixelRatio=Math.min(window.devicePixelRatio||1,2.5);
+   canvas.width=Math.round(viewport.width*pixelRatio);
+   canvas.height=Math.round(viewport.height*pixelRatio);
+   canvas.style.width=Math.round(viewport.width)+"px";
+   canvas.style.height=Math.round(viewport.height)+"px";
+   await page.render({
+     canvasContext:ctx,
+     viewport,
+     transform:pixelRatio!==1?[pixelRatio,0,0,pixelRatio,0,0]:null
+   }).promise;
    status.textContent="Jadual ditemui. Anda boleh memuat turun halaman ini sahaja.";
    downloadBtn.disabled=false;result.scrollIntoView({behavior:"smooth",block:"start"});
  }catch(error){
